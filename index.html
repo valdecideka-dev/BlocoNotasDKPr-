@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Meu Bloco de Notas Pro</title>
+    <style>
+        :root {
+            --primary: #4a90e2;
+            --bg: #f0f2f5;
+            --sidebar: #ffffff;
+            --text: #333;
+            --card-shadow: rgba(0,0,0,0.1);
+        }
+
+        body.dark-mode {
+            --bg: #121212;
+            --sidebar: #1e1e1e;
+            --text: #e0e0e0;
+            --card-shadow: rgba(0,0,0,0.5);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; transition: background 0.2s; }
+
+        body { background-color: var(--bg); color: var(--text); display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+        header {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 12px 15px; background: var(--sidebar); border-bottom: 1px solid #ddd;
+        }
+
+        .dark-toggle {
+            background: none; border: 1.5px solid var(--primary); color: var(--primary);
+            padding: 6px 12px; border-radius: 20px; cursor: pointer; font-weight: bold;
+        }
+
+        .folder-bar {
+            background: var(--sidebar); padding: 10px; display: flex; gap: 10px;
+            overflow-x: auto; border-bottom: 1px solid #ddd; white-space: nowrap;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .folder-item {
+            padding: 10px 18px; border-radius: 20px; background: #eee;
+            font-size: 14px; cursor: pointer; color: #333; border: 2px solid transparent;
+        }
+        body.dark-mode .folder-item { background: #333; color: #eee; }
+        .folder-item.active { border-color: var(--primary); background: #e1edff; color: #333; font-weight: bold; }
+
+        .main-content { flex: 1; padding: 15px; overflow-y: auto; }
+        .notes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 15px; }
+
+        .note-card {
+            padding: 15px; border-radius: 12px; box-shadow: 0 4px 10px var(--card-shadow);
+            position: relative; color: #333; min-height: 100px;
+        }
+
+        .note-card small { font-size: 10px; opacity: 0.7; display: block; margin-bottom: 8px; }
+        .note-body { font-size: 15px; line-height: 1.4; pointer-events: none; }
+        
+        .actions { position: absolute; top: 8px; right: 8px; display: flex; gap: 8px; }
+        .action-btn { background: rgba(255,255,255,0.8); border: none; border-radius: 6px; width: 32px; height: 32px; cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+
+        .add-btn {
+            position: fixed; bottom: 25px; right: 25px; width: 65px; height: 65px;
+            border-radius: 50%; background: var(--primary); color: white;
+            font-size: 35px; border: none; box-shadow: 0 5px 20px rgba(0,0,0,0.4); z-index: 10;
+        }
+
+        /* MODAL E EDITOR MELHORADO */
+        .modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85); z-index: 1000; justify-content: center; align-items: flex-end;
+        }
+
+        .modal-content { 
+            background: var(--sidebar); width: 100%; max-width: 600px; 
+            border-radius: 20px 20px 0 0; padding: 20px; 
+            height: 90vh; display: flex; flex-direction: column;
+        }
+        
+        #editor {
+            flex: 1; border: 1px solid #ddd; padding: 15px; border-radius: 12px;
+            outline: none; background: white; color: #333; margin-bottom: 10px;
+            font-size: 18px; overflow-y: auto;
+        }
+
+        /* Toolbar na parte de baixo para não conflitar com o menu do Android */
+        .toolbar { 
+            display: flex; gap: 10px; padding: 10px 0; 
+            border-top: 1px solid #eee; flex-wrap: wrap; justify-content: center;
+        }
+
+        .toolbar button, .toolbar select, .toolbar input[type="color"] {
+            height: 45px; min-width: 45px; border: 1px solid #ccc; border-radius: 8px;
+            background: #f9f9f9; cursor: pointer; font-size: 18px; display: flex; align-items: center; justify-content: center;
+        }
+
+        .modal-footer { display: flex; justify-content: space-between; align-items: center; padding-top: 10px; }
+        
+        .save-btn { background: #28a745; color: white; border: none; padding: 12px 25px; border-radius: 10px; cursor: pointer; font-weight: bold; font-size: 16px; }
+
+        @media (max-width: 400px) { .notes-grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body id="body">
+
+    <header>
+        <span style="font-weight: bold; font-size: 20px;">📝 Minhas Notas</span>
+        <button class="dark-toggle" onclick="toggleDarkMode()">🌓</button>
+    </header>
+
+    <div class="folder-bar">
+        <div class="folder-item active" onclick="filterNotes('todos', this)">📂 Todas</div>
+        <div class="folder-item" onclick="filterNotes('Trabalho', this)">💼 Trabalho</div>
+        <div class="folder-item" onclick="filterNotes('Pessoal', this)">🏠 Pessoal</div>
+        <div class="folder-item" onclick="filterNotes('Ideias', this)">💡 Ideias</div>
+    </div>
+
+    <main class="main-content">
+        <div class="notes-grid" id="notesGrid"></div>
+    </main>
+
+    <button class="add-btn" onclick="openEditor()">+</button>
+
+    <div id="noteModal" class="modal">
+        <div class="modal-content">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                <select id="noteFolder" style="padding: 5px; border-radius: 5px;">
+                    <option value="Trabalho">💼 Trabalho</option>
+                    <option value="Pessoal">🏠 Pessoal</option>
+                    <option value="Ideias">💡 Ideias</option>
+                </select>
+                <select id="noteColor" style="padding: 5px; border-radius: 5px;">
+                    <option value="#fff4d3">🟡 Amarelo</option>
+                    <option value="#d3f9ff">🔵 Azul</option>
+                    <option value="#e2ffd3">🟢 Verde</option>
+                    <option value="#ffd3d3">🔴 Rosa</option>
+                    <option value="#ffffff">⚪ Branco</option>
+                </select>
+            </div>
+
+            <div id="editor" contenteditable="true" placeholder="Escreva aqui..."></div>
+            
+            <div class="toolbar">
+                <button onclick="execCmd('bold')" title="Negrito"><b>B</b></button>
+                <button onclick="execCmd('italic')" title="Itálico"><i>I</i></button>
+                <button onclick="execCmd('underline')" title="Sublinhado"><u>S</u></button>
+                <input type="color" onchange="execCmd('foreColor', this.value)" style="width: 50px; padding: 2px;">
+            </div>
+
+            <div class="modal-footer">
+                <button onclick="closeEditor()" style="background:none; border:none; color: #666; font-size: 16px;">Cancelar</button>
+                <button onclick="saveNote()" class="save-btn">Salvar Nota</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let notes = JSON.parse(localStorage.getItem('app_notes')) || [];
+        let currentFilter = 'todos';
+        let editingId = null;
+
+        if(localStorage.getItem('dark_mode') === 'true') document.getElementById('body').classList.add('dark-mode');
+
+        function toggleDarkMode() {
+            const isDark = document.getElementById('body').classList.toggle('dark-mode');
+            localStorage.setItem('dark_mode', isDark);
+        }
+
+        function execCmd(command, value = null) {
+            document.execCommand(command, false, value);
+            document.getElementById('editor').focus();
+        }
+
+        function openEditor(id = null) {
+            editingId = id;
+            const editor = document.getElementById('editor');
+            if (id) {
+                const note = notes.find(n => n.id === id);
+                editor.innerHTML = note.content;
+                document.getElementById('noteColor').value = note.color;
+                document.getElementById('noteFolder').value = note.folder;
+            } else {
+                editor.innerHTML = '';
+            }
+            document.getElementById('noteModal').style.display = 'flex';
+            setTimeout(() => editor.focus(), 100);
+        }
+
+        function closeEditor() {
+            document.getElementById('noteModal').style.display = 'none';
+            editingId = null;
+        }
+
+        function saveNote() {
+            const content = document.getElementById('editor').innerHTML;
+            const color = document.getElementById('noteColor').value;
+            const folder = document.getElementById('noteFolder').value;
+            
+            if (!content.replace(/<[^>]*>/g, '').trim()) return alert("A nota está vazia!");
+
+            if (editingId) {
+                const index = notes.findIndex(n => n.id === editingId);
+                notes[index] = { ...notes[index], content, color, folder };
+            } else {
+                notes.unshift({
+                    id: Date.now(),
+                    content, color, folder,
+                    date: new Date().toLocaleDateString('pt-BR')
+                });
+            }
+            localStorage.setItem('app_notes', JSON.stringify(notes));
+            renderNotes();
+            closeEditor();
+        }
+
+        function renderNotes() {
+            const grid = document.getElementById('notesGrid');
+            grid.innerHTML = '';
+            const filtered = currentFilter === 'todos' ? notes : notes.filter(n => n.folder === currentFilter);
+            filtered.forEach(note => {
+                const card = document.createElement('div');
+                card.className = 'note-card';
+                card.style.backgroundColor = note.color;
+                card.innerHTML = `
+                    <div class="actions">
+                        <button class="action-btn" onclick="openEditor(${note.id})">✏️</button>
+                        <button class="action-btn" onclick="deleteNote(${note.id})">🗑️</button>
+                    </div>
+                    <small>${note.date} • ${note.folder}</small>
+                    <div class="note-body">${note.content}</div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function filterNotes(folder, el) {
+            currentFilter = folder;
+            document.querySelectorAll('.folder-item').forEach(i => i.classList.remove('active'));
+            el.classList.add('active');
+            renderNotes();
+        }
+
+        function deleteNote(id) {
+            if(confirm("Excluir nota?")) {
+                notes = notes.filter(n => n.id !== id);
+                localStorage.setItem('app_notes', JSON.stringify(notes));
+                renderNotes();
+            }
+        }
+        renderNotes();
+    </script>
+</body>
+</html>
